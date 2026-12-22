@@ -3,7 +3,6 @@ language: "en-US"
 tone_instructions: "Be precise, evidence-based and actionable. Prioritize correctness, security, preservation, data integrity and execution safeguards over style."
 reviews:
   profile: "assertive"
-  request_changes_workflow: true
   high_level_summary: true
   high_level_summary_instructions: "Summarize changed behavior, architecture impact, security/data impact, tests actually observed and remaining uncertainty. Separate source presence from verified operation."
   review_status: true
