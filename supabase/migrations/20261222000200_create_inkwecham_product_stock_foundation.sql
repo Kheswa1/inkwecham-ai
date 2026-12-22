@@ -49,7 +49,11 @@ create table if not exists public.inkwecham_inventory_movements (
   movement_type text not null check (
     movement_type in ('opening_balance','received','reserved','reservation_released','sold','adjustment')
   ),
-  quantity_delta integer not null check (quantity_delta <> 0),
+  quantity_delta integer not null check (
+    quantity_delta <> 0 and
+    (movement_type not in ('opening_balance','received','reservation_released') or quantity_delta > 0) and
+    (movement_type not in ('reserved','sold') or quantity_delta < 0)
+  ),
   evidence_reference text,
   note text,
   actor_id uuid not null references auth.users(id) on delete restrict,
@@ -125,3 +129,19 @@ create policy "Owners manage their InkweCham AI suggestions"
 -- Stock history is intentionally immutable to authenticated clients.
 revoke update, delete on public.inkwecham_inventory_movements from anon, authenticated;
 grant select, insert on public.inkwecham_inventory_movements to authenticated;
+
+-- Enforce append-only stock history even if a future server path is misconfigured.
+create or replace function public.inkwecham_reject_inventory_mutation()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  raise exception 'InkweCham inventory movements are append-only';
+end;
+$$;
+
+drop trigger if exists inkwecham_inventory_movements_no_update on public.inkwecham_inventory_movements;
+create trigger inkwecham_inventory_movements_no_update
+  before update or delete on public.inkwecham_inventory_movements
+  for each row execute function public.inkwecham_reject_inventory_mutation();
