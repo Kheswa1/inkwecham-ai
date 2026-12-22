@@ -1,0 +1,2 @@
+import UpdatePasswordForm from "./update-password-form";
+export default function UpdatePasswordPage(){return <main className="shell" style={{paddingTop:70}}><section className="panel" style={{maxWidth:470,margin:"0 auto"}}><div className="brand">INKWECHAM<small>ACCOUNT RECOVERY</small></div><h1 style={{font:"800 28px Manrope",color:"var(--navy)",margin:"28px 0 8px"}}>Choose a new password</h1><p style={{color:"var(--muted)"}}>Set a new password for your account.</p><UpdatePasswordForm/></section></main>}
