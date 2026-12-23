@@ -1,0 +1,2 @@
+import ForgotPasswordForm from "./forgot-password-form";
+export default function ForgotPasswordPage(){return <main className="shell" style={{paddingTop:70}}><section className="panel" style={{maxWidth:470,margin:"0 auto"}}><div className="brand">INKWECHAM<small>ACCOUNT RECOVERY</small></div><h1 style={{font:"800 28px Manrope",color:"var(--navy)",margin:"28px 0 8px"}}>Reset password</h1><p style={{color:"var(--muted)"}}>Request a secure password-reset link by email.</p><ForgotPasswordForm/></section></main>}
