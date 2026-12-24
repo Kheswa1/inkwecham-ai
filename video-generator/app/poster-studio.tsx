@@ -37,7 +37,7 @@ export default function PosterStudio() {
       ctx.fillText('INKWECHAM  ·  REAL CHECKED. REAL DELIVERED.', width / 2, photoHeight + 62);
       ctx.fillStyle = '#FFFFFF';
       ctx.font = '900 ' + (format === 'portrait' ? '54px' : '60px') + ' Arial, sans-serif';
-      const words = headline.trim().toUpperCase().split(/\\s+/);
+      const words = headline.trim().toUpperCase().split(/\s+/);
       const lines: string[] = [];
       let line = '';
       for (const word of words) {
