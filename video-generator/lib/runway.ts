@@ -1,9 +1,15 @@
 import RunwayML from '@runwayml/sdk';
 
-const apiKey = process.env.RUNWAYML_API_SECRET;
-if (!apiKey) throw new Error('RUNWAYML_API_SECRET is not configured');
+let client: RunwayML | null = null;
 
-export const runway = new RunwayML({ apiKey });
+function getRunwayClient() {
+  const apiKey = process.env.RUNWAYML_API_SECRET;
+  if (!apiKey) {
+    throw new Error('Video generation is not connected yet. Add RUNWAYML_API_SECRET to the server environment to enable it.');
+  }
+  if (!client) client = new RunwayML({ apiKey });
+  return client;
+}
 
 export type GenerateInput = {
   prompt: string;
@@ -14,6 +20,7 @@ export type GenerateInput = {
 };
 
 export async function createVideo(input: GenerateInput) {
+  const runway = getRunwayClient();
   const payload: Record<string, unknown> = {
     model: input.model,
     promptText: input.prompt,
@@ -21,11 +28,10 @@ export async function createVideo(input: GenerateInput) {
     duration: input.duration,
   };
   if (input.imageUrl) payload.promptImage = input.imageUrl;
-
   const task = await runway.imageToVideo.create(payload as never);
   return { id: task.id };
 }
 
 export async function getVideoTask(id: string) {
-  return runway.tasks.retrieve(id);
+  return getRunwayClient().tasks.retrieve(id);
 }
