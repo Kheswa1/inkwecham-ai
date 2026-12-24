@@ -132,9 +132,11 @@ function VoiceStudio() {
   const [rate, setRate] = useState(1);
   const [audioUrl, setAudioUrl] = useState('');
   const [audioName, setAudioName] = useState('');
-  const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const [supported, setSupported] = useState(false);
   useEffect(() => {
-    if (!('speechSynthesis' in window)) return;
+    const available = 'speechSynthesis' in window;
+    setSupported(available);
+    if (!available) return;
     const load = () => setVoices(window.speechSynthesis.getVoices());
     load(); window.speechSynthesis.addEventListener('voiceschanged', load);
     return () => window.speechSynthesis.removeEventListener('voiceschanged', load);
