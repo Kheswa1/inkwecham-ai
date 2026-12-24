@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
+import CreativeTools from './creative-tools';
 
 const ratios = [
   { label: 'Landscape · 16:9', value: '1280:720' },
@@ -12,13 +13,14 @@ const workspaces = [
   { id: 'image', title: 'Images', detail: 'Product and campaign visuals', state: 'PLANNED', mark: '◈' },
   { id: 'design', title: 'Posters & graphics', detail: 'Promotional artwork and layouts', state: 'PLANNED', mark: '▧' },
   { id: 'script', title: 'Scripts', detail: 'Campaign and video scripts', state: 'PLANNED', mark: '✎' },
-  { id: 'voice', title: 'Voice & audio', detail: 'Voiceovers and sound', state: 'PLANNED', mark: '◖' },
+  { id: 'voice', title: 'Voice & audio', detail: 'Voice previews and local audio', state: 'READY', mark: '◖' },
+  { id: 'gif', title: 'GIF maker', detail: 'Create animated GIFs locally', state: 'READY', mark: '▧' },
 ];
 
 type HistoryItem = { id: string; prompt: string; videoUrl?: string; createdAt: string };
 
 export default function Home() {
-  const [workspace, setWorkspace] = useState('video');
+  const [workspace, setWorkspace] = useState<'video' | 'image' | 'design' | 'script' | 'voice' | 'gif'>('video');
   const [prompt, setPrompt] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [duration, setDuration] = useState(5);
@@ -151,14 +153,7 @@ export default function Home() {
             </aside>
           </div>
         ) : (
-          <section className="panel planned-panel">
-            <div className="planned-symbol">{active?.mark}</div>
-            <div className="section-kicker">WORKSPACE STATUS · PLANNED</div>
-            <h2>{active?.title} is being prepared.</h2>
-            <p className="muted">{active?.detail}. This workspace is visible in the Studio navigation, but its generation service is not connected yet. AVIDO will not display sample work as if it were a real result.</p>
-            <div className="honesty-note"><span className="ready-dot" /> Workspace shell only · No generation service connected</div>
-            <button className="secondary" onClick={() => setWorkspace('video')}>Return to video studio</button>
-          </section>
+          <CreativeTools workspace={workspace} onBack={() => setWorkspace('video')} />
         )}
 
         <section className="panel history-panel">
