@@ -12,10 +12,10 @@ const workspaces = [
   { id: 'video', title: 'Video', detail: 'Text and image to video', state: 'READY', mark: '▶' },
   { id: 'image', title: 'Images', detail: 'Product and campaign visuals', state: 'PLANNED', mark: '◈' },
   { id: 'design', title: 'Posters & graphics', detail: 'Promotional artwork and layouts', state: 'PLANNED', mark: '▧' },
-  { id: 'script', title: 'Scripts', detail: 'Campaign and video scripts', state: 'PLANNED', mark: '✎' },
+  { id: 'script', title: 'Scripts', detail: 'Campaign and video scripts', state: 'READY', mark: '✎' },
   { id: 'voice', title: 'Voice & audio', detail: 'Voice previews and local audio', state: 'READY', mark: '◖' },
   { id: 'gif', title: 'GIF maker', detail: 'Create animated GIFs locally', state: 'READY', mark: '▧' },
-];
+] as const;
 
 type HistoryItem = { id: string; prompt: string; videoUrl?: string; createdAt: string };
 
