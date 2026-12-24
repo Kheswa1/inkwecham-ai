@@ -47,7 +47,9 @@ function encodeLzw(indices: Uint8Array) {
     writeCode(prefix);
     if (nextCode < 4096) {
       dict.set(key, nextCode++);
-      if (nextCode === (1 << codeSize) && codeSize < 12) codeSize++;
+      // The decoder adds each dictionary entry one code later than the encoder.
+      // Grow the code width one slot later so GIF readers stay bit-aligned.
+      if (nextCode === (1 << codeSize) + 1 && codeSize < 12) codeSize++;
     } else {
       writeCode(CLEAR); reset();
     }
