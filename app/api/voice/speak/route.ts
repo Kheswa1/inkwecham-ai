@@ -10,6 +10,12 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 });
   }
 
+  const allowedUserIds = (process.env.KHESH_VOICE_ALLOWED_USER_IDS || "")
+    .split(",").map((value) => value.trim()).filter(Boolean);
+  if (allowedUserIds.length === 0 || !allowedUserIds.includes(user.id)) {
+    return Response.json({ ok: false, error: "VOICE_ACCESS_NOT_ALLOWED" }, { status: 403 });
+  }
+
   const apiKey = process.env.ELEVENLABS_API_KEY;
   const voiceId = process.env.ELEVENLABS_KHESH_VOICE_ID;
   if (!apiKey || !voiceId) {
@@ -72,6 +78,10 @@ export async function POST(request: Request) {
         { ok: false, error: response.status === 429 ? "VOICE_PROVIDER_RATE_LIMITED" : "VOICE_PROVIDER_FAILED" },
         { status },
       );
+    }
+
+    if (!response.headers.get("content-type")?.toLowerCase().includes("audio")) {
+      return Response.json({ ok: false, error: "VOICE_PROVIDER_RESPONSE_INVALID" }, { status: 502 });
     }
 
     const audio = await response.arrayBuffer();
