@@ -1,0 +1,44 @@
+name: InkweCham workspace checks
+
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - "lib/**"
+      - "docs/KHESH_ELEVENLABS_VOICE.md"
+      - ".env.example"
+      - "package.json"
+      - "tsconfig.json"
+      - ".github/workflows/inkwecham-build.yml"
+  push:
+    branches:
+      - main
+      - "feat/khesh-chamai-elevenlabs-voice"
+    paths:
+      - "app/**"
+      - "lib/**"
+      - "docs/KHESH_ELEVENLABS_VOICE.md"
+      - ".env.example"
+      - "package.json"
+      - "tsconfig.json"
+      - ".github/workflows/inkwecham-build.yml"
+
+jobs:
+  typecheck-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - name: TypeScript check
+        run: npm run typecheck
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-secret
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-secret
