@@ -22,7 +22,6 @@ The route `POST /api/voice/speak`:
 Add these to the deployment hosting the root InkweCham workspace. Do not use `NEXT_PUBLIC_` variables for provider secrets and do not commit real values.
 - `ELEVENLABS_API_KEY` — secret API key.
 - `ELEVENLABS_KHESH_VOICE_ID` — selected, original or properly licensed signature voice ID.
-- `ELEVENLABS_TTS_MODEL_ID` — optional; defaults to `eleven_v4`.
 - `KHESH_VOICE_ALLOWED_USER_IDS` — comma-separated Supabase user IDs explicitly approved for owner voice access.
 
 ## UI behavior
