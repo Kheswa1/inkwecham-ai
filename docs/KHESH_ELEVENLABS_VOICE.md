@@ -14,7 +14,7 @@ The route `POST /api/voice/speak`:
 - fails closed unless the authenticated Supabase user ID is in `KHESH_VOICE_ALLOWED_USER_IDS`;
 - accepts text only (maximum 1,500 characters);
 - does not accept caller-supplied voice ID, model ID or provider URL;
-- uses the server-side KHESH voice ID and model configuration;
+- uses the server-side KHESH voice ID and the Eleven v4 Text to Dialogue API;
 - requests MP3 audio, disables caching and applies a 20-second timeout;
 - returns generic provider errors and never exposes provider response bodies or credentials.
 
@@ -41,3 +41,7 @@ Add these to the deployment hosting the root InkweCham workspace. Do not use `NE
 
 ## Cost and privacy
 Start with owner-only preview usage. Speech generation is metered by provider plan and text volume. Keep text short, avoid sensitive customer and financial information, and do not persist audio by default.
+
+
+## ElevenLabs API compatibility
+The signature voice uses the official synchronous `POST /v1/text-to-dialogue` endpoint with `model_id: eleven_v4` and one registered voice. This is intentional: Eleven v4 is served through Text to Dialogue, not the standard `/v1/text-to-speech/{voice_id}` endpoint. The request is limited to 1,500 characters, below the documented 2,000-character per-request guidance.
