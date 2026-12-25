@@ -1,0 +1,47 @@
+name: KHESH voice foundation checks
+
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - "lib/**"
+      - "docs/KHESH_ELEVENLABS_VOICE.md"
+      - ".env.example"
+      - "package.json"
+      - "tsconfig.json"
+      - ".github/workflows/khesh-voice-check.yml"
+  push:
+    branches:
+      - main
+      - "feat/khesh-elevenlabs-voice-foundation"
+    paths:
+      - "app/**"
+      - "lib/**"
+      - "docs/KHESH_ELEVENLABS_VOICE.md"
+      - ".env.example"
+      - "package.json"
+      - "tsconfig.json"
+      - ".github/workflows/khesh-voice-check.yml"
+
+jobs:
+  typecheck-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript check
+        run: npm run typecheck
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-secret
+      - name: Next.js production build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-not-a-secret
