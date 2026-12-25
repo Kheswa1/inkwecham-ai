@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { getSupabaseBrowserClient } from '@/lib/supabase-browser';
 import PosterStudio from './poster-studio';
 
 type Workspace = 'image' | 'design' | 'script' | 'voice' | 'gif';
@@ -134,40 +135,125 @@ function VoiceStudio() {
   const [voiceURI, setVoiceURI] = useState('');
   const [rate, setRate] = useState(1);
   const [audioUrl, setAudioUrl] = useState('');
-  const [audioName, setAudioName] = useState('');
+  const [audioName, setAudioName] = useState('khesh-signature-voice.mp3');
   const [supported, setSupported] = useState(false);
+  const [accessToken, setAccessToken] = useState('');
+  const [authReady, setAuthReady] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authMessage, setAuthMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [voiceMessage, setVoiceMessage] = useState('Sign in with your approved InkweCham account to generate a signature voiceover.');
+  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
+
   useEffect(() => {
     const available = 'speechSynthesis' in window;
     setSupported(available);
-    if (!available) return;
-    const load = () => setVoices(window.speechSynthesis.getVoices());
-    load(); window.speechSynthesis.addEventListener('voiceschanged', load);
-    return () => window.speechSynthesis.removeEventListener('voiceschanged', load);
+    if (available) {
+      const load = () => setVoices(window.speechSynthesis.getVoices());
+      load(); window.speechSynthesis.addEventListener('voiceschanged', load);
+      return () => window.speechSynthesis.removeEventListener('voiceschanged', load);
+    }
   }, []);
+
+  useEffect(() => {
+    if (!supabase) { setAuthReady(true); setAuthMessage('Supabase sign-in is not configured for this AVIDO deployment.'); return; }
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (active) { setAccessToken(data.session?.access_token ?? ''); setAuthReady(true); }
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAccessToken(session?.access_token ?? '');
+      setPassword('');
+    });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, [supabase]);
+
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
   const selectedVoice = voices.find(v => v.voiceURI === voiceURI);
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    setAuthMessage('');
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) setAuthMessage(error.message);
+    else setAuthMessage('Signed in. Checking voice permissions…');
+  }
+
+  async function generateVoice() {
+    if (!accessToken || !text.trim()) return;
+    setBusy(true); setVoiceMessage('Generating KHESH signature voice with ElevenLabs…');
+    try {
+      const response = await fetch('/api/voice/speak', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ text }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        const errors: Record<string, string> = {
+          UNAUTHORIZED: 'Please sign in again.',
+          VOICE_ACCESS_NOT_ALLOWED: 'This account is not on the approved owner voice list.',
+          VOICE_PROVIDER_NOT_CONFIGURED: 'ElevenLabs is not configured on this AVIDO deployment.',
+          AUTH_PROVIDER_NOT_CONFIGURED: 'Supabase authentication is not configured on this AVIDO deployment.',
+          VOICE_PROVIDER_RATE_LIMITED: 'The voice provider rate limit was reached. Wait before retrying.',
+        };
+        throw new Error(errors[data.error] ?? 'Voice generation failed.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      setAudioUrl(old => { if (old) URL.revokeObjectURL(old); return url; });
+      setAudioName('khesh-signature-voice.mp3');
+      setVoiceMessage('Voiceover generated · ElevenLabs Eleven v4. Preview it below, then save the MP3.');
+    } catch (error) {
+      setVoiceMessage(error instanceof Error ? error.message : 'Voice generation failed.');
+    } finally { setBusy(false); }
+  }
+
+  async function signOut() {
+    if (supabase) await supabase.auth.signOut();
+    setAccessToken('');
+    setVoiceMessage('Signed out. Voice generation is locked.');
+  }
+
   return <div className="tool-grid">
     <section className="tool-panel">
-      <span className="tool-kicker">VOICE PREVIEW</span><h2>Listen to your words.</h2>
-      <p className="tool-muted">Uses voices installed in this browser or device. Voice playback is available locally; downloadable AI voice files are not connected.</p>
-      <label>Voiceover text<textarea value={text} onChange={e => setText(e.target.value)} rows={6} maxLength={3000} /></label>
-      <label>Device voice<select value={voiceURI} onChange={e => setVoiceURI(e.target.value)}><option value="">Default device voice</option>{voices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}</option>)}</select></label>
-      <label>Speaking speed · {rate.toFixed(1)}x<input type="range" min="0.7" max="1.3" step="0.1" value={rate} onChange={e => setRate(Number(e.target.value))} /></label>
+      <span className="tool-kicker">INKWECHAM SIGNATURE VOICE</span><h2>Create a voiceover.</h2>
+      <p className="tool-muted">Generate a downloadable MP3 with the approved KHESH / InkweCham voice. The ElevenLabs key stays on the server; only approved owner accounts can generate audio.</p>
+      {!accessToken ? (
+        <form onSubmit={signIn} style={{display:'grid',gap:10,marginBottom:18}}>
+          <label>InkweCham account email<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required /></label>
+          <label>Password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required /></label>
+          <button className="tool-primary" type="submit" disabled={!authReady || !supabase}>{authReady ? 'Sign in to AVIDO voice' : 'Checking sign-in…'}</button>
+          {authMessage && <p className="tool-warning" role="alert">{authMessage}</p>}
+        </form>
+      ) : (
+        <div className="tool-state" style={{display:'flex',justifyContent:'space-between',gap:10,alignItems:'center',marginBottom:14}}>
+          <span>Signed in · owner access checked when generating</span><button className="tool-secondary" type="button" onClick={()=>void signOut()}>Sign out</button>
+        </div>
+      )}
+      <label>Voiceover text<textarea value={text} onChange={e => setText(e.target.value)} rows={6} maxLength={1500} /></label>
       <div className="tool-actions">
-        <button className="tool-primary" disabled={!text.trim() || !supported} onClick={() => { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); if (selectedVoice) u.voice = selectedVoice; u.rate = rate; window.speechSynthesis.speak(u); }}>Play voice preview</button>
-        <button className="tool-secondary" onClick={() => window.speechSynthesis?.cancel()}>Stop</button>
+        <button className="tool-primary" type="button" disabled={!accessToken || busy || !text.trim()} onClick={()=>void generateVoice()}>{busy ? 'Generating audio…' : 'Generate MP3 voiceover'}</button>
+        {supported && <button className="tool-secondary" type="button" disabled={!text.trim()} onClick={() => { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); if (selectedVoice) u.voice = selectedVoice; u.rate = rate; window.speechSynthesis.speak(u); }}>Local device preview</button>}
+        <button className="tool-secondary" type="button" onClick={() => window.speechSynthesis?.cancel()}>Stop preview</button>
       </div>
-      {!supported && <p className="tool-warning">Speech playback is not supported in this browser.</p>}
+      <label>Local preview speed · {rate.toFixed(1)}x<input type="range" min="0.7" max="1.3" step="0.1" value={rate} onChange={e => setRate(Number(e.target.value))} /></label>
+      <p className="tool-muted" aria-live="polite">{voiceMessage}</p>
+      {!supported && <p className="tool-warning">Device speech preview is not supported in this browser.</p>}
     </section>
     <section className="tool-panel">
-      <span className="tool-kicker">AUDIO LIBRARY</span><h3>Import and play audio</h3>
-      <p className="tool-muted">Play a voice recording, soundtrack or sound effect already saved on this device. Files are not uploaded.</p>
-      <label className="file-drop">Choose an audio file<input type="file" accept="audio/*" onChange={e => { const file = e.target.files?.[0]; if (file) { setAudioUrl(URL.createObjectURL(file)); setAudioName(file.name); } }} /></label>
-      {audioUrl ? <div className="audio-result"><b>{audioName}</b><audio controls src={audioUrl} /></div> : <div className="tool-empty">No audio selected yet.</div>}
+      <span className="tool-kicker">AUDIO LIBRARY</span><h3>Preview and save audio</h3>
+      <p className="tool-muted">Generated MP3 files are created on request and remain in this browser session. Nothing is saved to the cloud by this feature.</p>
+      {audioUrl ? <div className="audio-result"><b>{audioName}</b><audio controls src={audioUrl} /><a className="tool-download" href={audioUrl} download={audioName}>Download MP3</a></div> : <div className="tool-empty">No generated voiceover yet.</div>}
+      <div style={{marginTop:18,borderTop:'1px solid var(--line)',paddingTop:14}}>
+        <h3>Import local audio</h3><p className="tool-muted">Play a recording, soundtrack or sound effect already saved on this device. Files are not uploaded.</p>
+        <label className="file-drop">Choose an audio file<input type="file" accept="audio/*" onChange={e => { const file = e.target.files?.[0]; if (file) { setAudioUrl(URL.createObjectURL(file)); setAudioName(file.name); } }} /></label>
+      </div>
     </section>
   </div>;
 }
-
 function GifStudio() {
   const [files, setFiles] = useState<File[]>([]);
   const [delay, setDelay] = useState(650);
