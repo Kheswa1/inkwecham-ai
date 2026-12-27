@@ -57,9 +57,9 @@ export const APP_REGISTRY: readonly AppRegistryEntry[] = [
   {
     id: "avido", name: "AVIDO",
     role: "Product innovation, video and creative production workspace.",
-    presence: "PRESENT_IN_SOURCE", integration: "BLOCKED", health: "OFFLINE",
+    presence: "PRESENT_IN_SOURCE", integration: "BLOCKED", health: "UNKNOWN",
     repository: "Kheswa1/inkwecham-ai", branch: "main",
-    hosting: "Railway service was previously observed OFFLINE. Current runtime health has not been rechecked.",
+    hosting: "Railway service was previously observed OFFLINE; this is historical evidence, not a current health check.",
     plannedCapabilities: ["avido.job.status.read", "avido.job.draft"],
     enabledCapabilities: [],
     dataBoundary: "Media assets, prompts, provider jobs, licensing and generation costs remain within AVIDO.",
