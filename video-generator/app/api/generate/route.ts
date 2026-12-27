@@ -1,12 +1,17 @@
 import { NextResponse } from 'next/server';
 import { createVideo } from '@/lib/runway';
 
+const allowedRatios = new Set(['1280:720', '720:1280', '960:960']);
+
 export async function POST(request: Request) {
-  // Fail closed: no provider generation until authentication, spend limits,
-  // and explicit owner approval are implemented and configured.
+  // Fail closed: provider generation remains disabled until authentication,
+  // spend limits, audit controls, and explicit owner approval are implemented.
   if (process.env.AVIDO_GENERATION_ENABLED !== 'true') {
     return NextResponse.json(
-      { error: 'GENERATION_DISABLED', message: 'AVIDO generation is disabled pending owner authorization and spend controls.' },
+      {
+        error: 'GENERATION_DISABLED',
+        message: 'AVIDO generation is disabled pending owner authorization and spend controls.',
+      },
       { status: 503 }
     );
   }
@@ -30,21 +35,43 @@ export async function POST(request: Request) {
 
     const input = body as Record<string, unknown>;
     const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
-    if (!prompt || prompt.length > 4000) {
-      return NextResponse.json({ error: 'PROMPT_REQUIRED_OR_TOO_LONG' }, { status: 400 });
+    if (!prompt) {
+      return NextResponse.json({ error: 'A video prompt is required.' }, { status: 400 });
     }
+    if (prompt.length > 1800) {
+      return NextResponse.json({ error: 'Keep the prompt under 1,800 characters.' }, { status: 400 });
+    }
+
+    const imageUrl = typeof input.imageUrl === 'string' ? input.imageUrl.trim() : '';
+    if (imageUrl) {
+      try {
+        const parsed = new URL(imageUrl);
+        if (!['https:', 'http:'].includes(parsed.protocol)) throw new Error('Invalid protocol');
+      } catch {
+        return NextResponse.json(
+          { error: 'The reference image must be a valid HTTP or HTTPS URL.' },
+          { status: 400 }
+        );
+      }
+    }
+
+    const duration = Number(input.duration) === 10 ? 10 : 5;
+    const ratio =
+      typeof input.ratio === 'string' && allowedRatios.has(input.ratio)
+        ? input.ratio
+        : '1280:720';
 
     const task = await createVideo({
       prompt,
-      imageUrl: typeof input.imageUrl === 'string' && input.imageUrl.trim() ? input.imageUrl.trim() : undefined,
-      model: typeof input.model === 'string' ? input.model : 'gen4.5',
-      ratio: typeof input.ratio === 'string' ? input.ratio : '1280:720',
-      duration: Number(input.duration) === 10 ? 10 : 5,
+      imageUrl: imageUrl || undefined,
+      model: 'gen4.5',
+      ratio,
+      duration,
     });
 
     return NextResponse.json(task);
   } catch (error) {
-    console.error('Generation error:', error instanceof Error ? error.name : 'UnknownError');
-    return NextResponse.json({ error: 'GENERATION_FAILED' }, { status: 500 });
+    console.error('AVIDO generation error:', error instanceof Error ? error.name : 'UnknownError');
+    return NextResponse.json({ error: 'GENERATION_FAILED' }, { status: 503 });
   }
 }
