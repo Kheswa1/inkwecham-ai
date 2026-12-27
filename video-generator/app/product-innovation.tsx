@@ -1,0 +1,225 @@
+'use client';
+
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+
+type ProductDraft = {
+  id: string;
+  name: string;
+  category: string;
+  market: string;
+  customer: string;
+  problem: string;
+  useCase: string;
+  budget: string;
+  capabilities: string;
+  materials: string;
+  dimensions: string;
+  unitCost: string;
+  setupCost: string;
+  transport: string;
+  sellingPrice: string;
+  risks: string;
+  nextStep: string;
+  status: 'GENERATED';
+  createdAt: string;
+};
+
+const STORAGE_KEY = 'avido-product-innovation-drafts-v1';
+const categories = [
+  'Fashion & textile', 'Branded products & packaging', 'PPE & workwear',
+  'Digital products & templates', 'Digital solutions / app concepts', 'Other',
+];
+
+const emptyForm = {
+  name: '', category: categories[0], market: 'South Africa', customer: '',
+  problem: '', useCase: '', budget: '', capabilities: '', materials: '',
+  dimensions: '', unitCost: '', setupCost: '', transport: '',
+  sellingPrice: '', risks: '', nextStep: '',
+};
+
+function money(value: string) {
+  if (!value.trim()) return 'Not supplied';
+  const number = Number(value);
+  return Number.isFinite(number) ? 'R' + number.toFixed(2) : value;
+}
+
+function conceptText(item: ProductDraft) {
+  return [
+    'AVIDO · INKWECHAM PRODUCT INNOVATION STUDIO',
+    'PRODUCT CONCEPT — GENERATED DRAFT (NOT VERIFIED)',
+    '',
+    'Product: ' + item.name,
+    'Category: ' + item.category,
+    'Target market: ' + item.market,
+    'Target customer: ' + item.customer,
+    '',
+    'Customer problem: ' + item.problem,
+    'Proposed use case: ' + (item.useCase || 'Not supplied'),
+    'Reason to explore: This concept is a response to the customer problem described above. Demand has not been validated.',
+    '',
+    'DESIGN / PRODUCTION NOTES',
+    'Materials: ' + (item.materials || 'UNKNOWN — requires verification'),
+    'Dimensions / sizes: ' + (item.dimensions || 'UNKNOWN — requires verification'),
+    'Current capabilities: ' + (item.capabilities || 'Not supplied'),
+    '',
+    'COMMERCIAL INPUTS (USER-SUPPLIED, NOT VERIFIED)',
+    'Budget: ' + (item.budget || 'Not supplied'),
+    'Estimated unit cost: ' + money(item.unitCost),
+    'Setup cost: ' + money(item.setupCost),
+    'Transport: ' + money(item.transport),
+    'Proposed selling price: ' + money(item.sellingPrice),
+    '',
+    'Risks / checks: ' + (item.risks || 'Supplier feasibility, demand, IP and full costs still need checking.'),
+    'Next validation step: ' + (item.nextStep || 'Obtain evidence and validate the customer need before spending.'),
+    '',
+    'REALITY STATUS: GENERATED',
+    'This is a structured local draft, not AI research, a supplier quote, a verified cost, a production commitment or an approved listing.',
+    'Owner approval and Commerce publishing are not enabled in this first release.',
+  ].join('\n');
+}
+
+export default function ProductInnovationStudio() {
+  const [form, setForm] = useState(emptyForm);
+  const [drafts, setDrafts] = useState<ProductDraft[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [notice, setNotice] = useState('Drafts are stored only in this browser on this device.');
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      if (Array.isArray(saved)) setDrafts(saved);
+    } catch {
+      setNotice('Saved drafts could not be read. Your existing browser data has not been changed.');
+    }
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts));
+    } catch {
+      setNotice('Browser storage is unavailable or full. Export important drafts before leaving this page.');
+    }
+  }, [drafts, hydrated]);
+
+  const selected = useMemo(
+    () => drafts.find(item => item.id === selectedId) || drafts[0] || null,
+    [drafts, selectedId],
+  );
+
+  function update<K extends keyof typeof emptyForm>(key: K, value: string) {
+    setForm(current => ({ ...current, [key]: value }));
+  }
+
+  function createDraft(event: FormEvent) {
+    event.preventDefault();
+    if (!form.name.trim() || !form.customer.trim() || !form.problem.trim()) return;
+    const item: ProductDraft = {
+      ...form,
+      id: globalThis.crypto?.randomUUID?.() || String(Date.now()),
+      status: 'GENERATED',
+      createdAt: new Date().toISOString(),
+    };
+    setDrafts(current => [item, ...current]);
+    setSelectedId(item.id);
+    setNotice('Concept draft created and saved locally. No market or supplier verification has taken place.');
+    setForm(emptyForm);
+  }
+
+  function exportSelected() {
+    if (!selected) return;
+    const blob = new Blob([conceptText(selected)], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'avido-product-concept-' + selected.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.txt';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function deleteSelected() {
+    if (!selected) return;
+    setDrafts(current => current.filter(item => item.id !== selected.id));
+    setSelectedId('');
+    setNotice('Draft deleted from this browser.');
+  }
+
+  return (
+    <div className="innovation">
+      <div className="innovation-hero">
+        <div>
+          <span className="innovation-kicker">AVIDO · INKWECHAM PRODUCT INNOVATION STUDIO</span>
+          <h2>Turn business opportunities into product concepts.</h2>
+          <p>Capture an idea, shape its design brief and prepare the facts needed for a commercial decision. Start with evidence, not assumptions.</p>
+        </div>
+        <div className="innovation-count"><strong>{drafts.length}</strong><span>Local drafts</span></div>
+      </div>
+
+      <div className="innovation-notice"><b>REALITY CHECK</b> {notice} AI research, image generation, supplier verification and Commerce publishing are not connected in this workspace yet.</div>
+
+      <div className="innovation-layout">
+        <section className="innovation-card">
+          <div className="innovation-card-head"><div><span className="innovation-kicker">01 · PRODUCT BRIEF</span><h3>Capture a product idea</h3></div><span className="innovation-tag">LOCAL DRAFT</span></div>
+          <form onSubmit={createDraft}>
+            <label>Product name *<input required value={form.name} onChange={e => update('name', e.target.value)} placeholder="e.g. Heritage work jacket" maxLength={100} /></label>
+            <div className="innovation-two">
+              <label>Category<select value={form.category} onChange={e => update('category', e.target.value)}>{categories.map(value => <option key={value}>{value}</option>)}</select></label>
+              <label>Target market<select value={form.market} onChange={e => update('market', e.target.value)}><option>South Africa</option><option>International</option><option>South Africa and international</option></select></label>
+            </div>
+            <label>Target customer *<input required value={form.customer} onChange={e => update('customer', e.target.value)} placeholder="Who would use or buy this?" maxLength={180} /></label>
+            <label>Customer problem / need *<textarea required rows={3} value={form.problem} onChange={e => update('problem', e.target.value)} placeholder="What practical problem should this product solve?" maxLength={1200} /></label>
+            <label>Proposed use case<textarea rows={2} value={form.useCase} onChange={e => update('useCase', e.target.value)} placeholder="When, where and how would it be used?" maxLength={800} /></label>
+            <label>Available budget<input value={form.budget} onChange={e => update('budget', e.target.value)} placeholder="e.g. R2,000 or not yet known" maxLength={100} /></label>
+            <label>Current capabilities<input value={form.capabilities} onChange={e => update('capabilities', e.target.value)} placeholder="What can InkweCham currently design, source or produce?" maxLength={300} /></label>
+            <div className="innovation-subhead">Design and commercial inputs</div>
+            <div className="innovation-two">
+              <label>Materials<input value={form.materials} onChange={e => update('materials', e.target.value)} placeholder="Unknown if not checked" /></label>
+              <label>Dimensions / sizes<input value={form.dimensions} onChange={e => update('dimensions', e.target.value)} placeholder="Unknown if not checked" /></label>
+              <label>Estimated unit cost (R)<input inputMode="decimal" value={form.unitCost} onChange={e => update('unitCost', e.target.value)} placeholder="Not verified" /></label>
+              <label>Setup cost (R)<input inputMode="decimal" value={form.setupCost} onChange={e => update('setupCost', e.target.value)} placeholder="Not verified" /></label>
+              <label>Transport (R)<input inputMode="decimal" value={form.transport} onChange={e => update('transport', e.target.value)} placeholder="Not verified" /></label>
+              <label>Proposed selling price (R)<input inputMode="decimal" value={form.sellingPrice} onChange={e => update('sellingPrice', e.target.value)} placeholder="Not validated" /></label>
+            </div>
+            <label>Risks / checks to investigate<textarea rows={2} value={form.risks} onChange={e => update('risks', e.target.value)} placeholder="Supplier, quality, compliance, IP, demand..." /></label>
+            <label>Next validation step<input value={form.nextStep} onChange={e => update('nextStep', e.target.value)} placeholder="What evidence should be collected next?" /></label>
+            <button className="innovation-primary" type="submit">Create product concept draft →</button>
+            <p className="innovation-footnote">* Required. Unknown information may remain blank. Blank fields are not treated as verified.</p>
+          </form>
+        </section>
+
+        <div className="innovation-right">
+          <section className="innovation-card">
+            <div className="innovation-card-head"><div><span className="innovation-kicker">02 · IDEA LIBRARY</span><h3>Saved concepts</h3></div><span className="innovation-tag">{drafts.length} SAVED</span></div>
+            {drafts.length === 0 ? <div className="innovation-empty">Your product concepts will appear here after you save your first brief.</div> : <div className="innovation-drafts">{drafts.map(item => <button key={item.id} className={'innovation-draft ' + (selected?.id === item.id ? 'chosen' : '')} onClick={() => setSelectedId(item.id)}><span><b>{item.name}</b><small>{item.category} · {item.market}</small></span><i>GENERATED</i></button>)}</div>}
+          </section>
+
+          <section className="innovation-card">
+            <div className="innovation-card-head"><div><span className="innovation-kicker">03 · COMMERCIAL GATE</span><h3>Validation checklist</h3></div></div>
+            <ul className="innovation-checks">
+              <li>Customer problem and use case documented</li>
+              <li>Demand and competitor evidence collected</li>
+              <li>Materials, sizes and specifications confirmed</li>
+              <li>Supplier identity and quotation verified</li>
+              <li>Unit cost, setup and transport checked</li>
+              <li>Margin, compliance and IP risks reviewed</li>
+            </ul>
+            <p className="innovation-footnote">Checklist items are reminders only. Saving a concept does not complete verification.</p>
+          </section>
+
+          {selected && <section className="innovation-card">
+            <div className="innovation-card-head"><div><span className="innovation-kicker">04 · SPECIFICATION PREVIEW</span><h3>{selected.name}</h3></div><span className="innovation-status">GENERATED</span></div>
+            <div className="innovation-spec"><b>Customer</b><span>{selected.customer}</span><b>Problem</b><span>{selected.problem}</span><b>Materials</b><span>{selected.materials || 'UNKNOWN'}</span><b>Dimensions</b><span>{selected.dimensions || 'UNKNOWN'}</span><b>Unit cost</b><span>{money(selected.unitCost)}</span><b>Setup / transport</b><span>{money(selected.setupCost)} / {money(selected.transport)}</span><b>Proposed price</b><span>{money(selected.sellingPrice)}</span></div>
+            <div className="innovation-actions"><button className="innovation-secondary" onClick={exportSelected}>Export concept sheet</button><button className="innovation-danger" onClick={deleteSelected}>Delete draft</button></div>
+            <div className="innovation-approval"><b>OWNER APPROVAL REQUIRED</b><span>Approval and publishing are intentionally locked until authenticated owner authorization and the Commerce product schema are verified.</span></div>
+          </section>}
+        </div>
+      </div>
+
+      <style jsx>{`
+        .innovation{color:#102747}.innovation-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:24px 26px;border:1px solid #dfe5e9;border-radius:18px;background:linear-gradient(120deg,#fffdf9,#eaf2f8);margin-bottom:16px}.innovation-kicker{font-size:9px;letter-spacing:.15em;font-weight:850;color:#8b9aab}.innovation-hero h2{font-size:clamp(23px,3vw,32px);letter-spacing:-.045em;line-height:1.12;margin:9px 0;color:#102747;max-width:650px}.innovation-hero p{font-size:12px;line-height:1.65;color:#6d7e91;margin:0;max-width:650px}.innovation-count{min-width:90px;text-align:center;padding:13px;border:1px solid #e5d8bd;border-radius:14px;background:#fffdf9}.innovation-count strong{display:block;font-size:28px;color:#b18a49}.innovation-count span{font-size:9px;color:#7a8795}.innovation-notice{padding:12px 15px;border:1px solid #eadfc9;border-radius:11px;background:#fffaf0;color:#65758a;font-size:11px;line-height:1.55;margin-bottom:16px}.innovation-notice b{color:#9b793e;letter-spacing:.08em;font-size:9px;margin-right:6px}.innovation-layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(280px,.92fr);gap:16px;align-items:start}.innovation-card{background:#fffdf9;border:1px solid #e6dfd4;border-radius:16px;padding:19px;margin-bottom:15px;min-width:0}.innovation-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.innovation-card h3{font-size:17px;letter-spacing:-.025em;margin:5px 0 0}.innovation-tag,.innovation-status{font-size:8px;letter-spacing:.1em;font-weight:850;border-radius:20px;padding:7px 9px;background:#edf3f7;color:#59718a;white-space:nowrap}.innovation-status{background:#fff2d9;color:#946f2e}.innovation label{display:block;font-size:10px;font-weight:750;color:#314a65;margin:12px 0 0}.innovation input,.innovation textarea,.innovation select{display:block;width:100%;margin-top:6px;border:1px solid #dce2e7;border-radius:9px;background:#fff;color:#17324f;padding:10px 11px;font:inherit;font-size:11px;outline:none;min-width:0}.innovation textarea{resize:vertical;line-height:1.5}.innovation input:focus,.innovation textarea:focus,.innovation select:focus{border-color:#8daecb;box-shadow:0 0 0 3px #eaf2f8}.innovation-two{display:grid;grid-template-columns:1fr 1fr;gap:0 11px}.innovation-subhead{margin-top:19px;padding-top:14px;border-top:1px solid #eee8df;font-size:10px;font-weight:850;letter-spacing:.08em;color:#9b793e;text-transform:uppercase}.innovation-primary,.innovation-secondary,.innovation-danger{border:0;border-radius:9px;padding:12px 14px;font-size:10px;font-weight:800;cursor:pointer}.innovation-primary{width:100%;margin-top:18px;background:#102747;color:#f4d99e}.innovation-secondary{background:#eaf1f7;color:#17324f}.innovation-danger{background:#fff0ed;color:#9b5146}.innovation-footnote{font-size:9px;line-height:1.55;color:#98a2ad;margin:10px 0 0}.innovation-empty{padding:18px;border:1px dashed #d9e0e6;border-radius:10px;color:#8a98a7;font-size:11px;line-height:1.6}.innovation-drafts{display:grid;gap:7px}.innovation-draft{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #e5e9ed;border-radius:10px;padding:11px;background:#fff;color:#17324f;cursor:pointer}.innovation-draft.chosen{border-color:#9bb8d0;background:#eef4f8}.innovation-draft b,.innovation-draft small{display:block}.innovation-draft b{font-size:11px}.innovation-draft small{font-size:9px;color:#8290a0;margin-top:4px}.innovation-draft i{font-style:normal;font-size:8px;color:#9a783b;white-space:nowrap}.innovation-checks{padding-left:17px;margin:0;color:#617388;font-size:10px;line-height:2}.innovation-spec{display:grid;grid-template-columns:110px minmax(0,1fr);gap:9px 10px;font-size:10px;line-height:1.5}.innovation-spec b{color:#65768a}.innovation-spec span{color:#203b58;overflow-wrap:anywhere}.innovation-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.innovation-approval{display:grid;gap:5px;padding:11px;margin-top:14px;border:1px solid #eadfc9;border-radius:9px;background:#fffaf0}.innovation-approval b{font-size:8px;letter-spacing:.1em;color:#9b793e}.innovation-approval span{font-size:9px;line-height:1.55;color:#7a8795}@media(max-width:900px){.innovation-layout{grid-template-columns:1fr}}@media(max-width:560px){.innovation-hero{padding:18px;align-items:flex-start}.innovation-count{min-width:70px}.innovation-two{grid-template-columns:1fr}.innovation-card{padding:15px}.innovation-spec{grid-template-columns:95px minmax(0,1fr)}}
+      `}</style>
+    </div>
+  );
+}
