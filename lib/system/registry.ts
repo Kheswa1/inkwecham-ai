@@ -64,7 +64,7 @@ export const APP_REGISTRY: readonly AppRegistryEntry[] = [
     health: "UNKNOWN",
     repository: "Kheswa1/IC-AI-CITY",
     branch: "main",
-    hosting: "Vercel project discovered; public runtime availability not verified.",
+    hosting: "Vercel project exists but reports live=false. Latest READY deployments are preview deployments (target=null); production availability is not verified.",
     plannedCapabilities: ["city.workspace.open", "city.orchestration.request"],
     enabledCapabilities: [],
     dataBoundary: "City identity, workspace and orchestration access must be scoped to its own tenant and services.",
