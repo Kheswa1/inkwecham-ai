@@ -135,3 +135,30 @@ No production deployment until all relevant builds, typechecks, unit tests, secu
 - No app source was copied or replaced.
 - No Supabase schema, user, business record, secret, provider configuration or production deployment was changed.
 - The repository's preservation rules and owner approval gates remain authoritative.
+
+## 9. Implementation status — 27 Dec 2026
+
+### Registry foundation
+- Added `lib/system/registry.ts` and authenticated `GET /api/registry`.
+- Registry access is owner-allowlisted through server-only `INKWENATIVE_OWNER_USER_IDS`.
+- The endpoint fails closed if the allowlist is missing or the user is not on it.
+- This is an inventory endpoint only. It does not perform remote health checks or enable app capabilities.
+- Health and integration remain UNKNOWN unless there is current test evidence.
+
+### IC AI CITY
+- Vercel project exists and has READY preview deployments.
+- Vercel reports `live=false`; production availability is not verified.
+- No cross-app authentication or service handshake has been verified.
+
+### AVIDO
+- Existing Railway production service is OFFLINE. Its latest deployment FAILED because the configured `/video-generator` root directory was not present on the deployed `main` branch.
+- Railway source selection for `integration/inkwecham-ai-foundation` is STAGED for review only. It has not been accepted or deployed.
+- Railway reports no configured service variables.
+- Generation and task-polling routes now fail closed unless `AVIDO_GENERATION_ENABLED=true`. This is a kill switch, not authentication; the flag must remain false until owner authorization, spend ceiling, idempotency and audit controls are implemented.
+- Runway provider credentials have not been configured or tested.
+
+### Remaining verification blockers
+- Supabase Auth, schema and RLS review remains incomplete because the existing linked Supabase connection is not currently accessible.
+- The owner allowlist has not been configured; the registry endpoint is therefore not yet operational.
+- No build, typecheck or end-to-end test has been run against these latest source changes.
+- No production deployment, database mutation, provider call or paid generation was performed.
