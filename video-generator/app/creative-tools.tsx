@@ -196,6 +196,7 @@ function VoiceStudio() {
           UNAUTHORIZED: 'Please sign in again.',
           VOICE_ACCESS_NOT_ALLOWED: 'This account is not on the approved owner voice list.',
           VOICE_PROVIDER_NOT_CONFIGURED: 'ElevenLabs is not configured on this AVIDO deployment.',
+          VOICE_GENERATION_DISABLED: 'Voice generation is currently disabled pending owner approval and deployment checks.',
           AUTH_PROVIDER_NOT_CONFIGURED: 'Supabase authentication is not configured on this AVIDO deployment.',
           VOICE_PROVIDER_RATE_LIMITED: 'The voice provider rate limit was reached. Wait before retrying.',
         };
