@@ -79,7 +79,7 @@ export const APP_REGISTRY: readonly AppRegistryEntry[] = [
     health: "OFFLINE",
     repository: "Kheswa1/inkwecham-ai",
     branch: "integration/inkwecham-ai-foundation",
-    hosting: "Railway production service is OFFLINE. Latest deployment FAILED because branch main did not contain the configured /video-generator root directory. Correct source branch is staged for review; no deployment has been triggered.",
+    hosting: "Railway production service is OFFLINE. Latest deployment FAILED because branch main did not contain the configured /video-generator root directory. Integration branch selection is staged, not deployed. No Railway variables are configured. Provider routes now fail closed by default pending owner authentication and spend controls.",
     plannedCapabilities: ["avido.job.status.read", "avido.job.draft"],
     enabledCapabilities: [],
     dataBoundary: "Media assets, prompts, provider jobs, licensing and generation costs remain in AVIDO.",
