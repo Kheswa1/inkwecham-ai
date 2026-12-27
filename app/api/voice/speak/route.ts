@@ -162,7 +162,9 @@ export async function POST(request: Request) {
       return Response.json({ ok: false, error: "VOICE_PROVIDER_AUDIO_SIZE_INVALID" }, { status: 502 });
     }
 
-    return new Response(audio, {
+    const audioBuffer = new ArrayBuffer(audio.byteLength);
+    new Uint8Array(audioBuffer).set(audio);
+    return new Response(audioBuffer, {
       status: 200,
       headers: {
         "content-type": "audio/mpeg",
