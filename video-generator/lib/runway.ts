@@ -1,9 +1,14 @@
 import RunwayML from '@runwayml/sdk';
 
+let client: RunwayML | null = null;
+
 function getRunwayClient() {
   const apiKey = process.env.RUNWAYML_API_SECRET;
-  if (!apiKey) throw new Error('RUNWAYML_API_SECRET is not configured');
-  return new RunwayML({ apiKey });
+  if (!apiKey) {
+    throw new Error('RUNWAYML_API_SECRET is not configured');
+  }
+  if (!client) client = new RunwayML({ apiKey });
+  return client;
 }
 
 export type GenerateInput = {
@@ -29,6 +34,5 @@ export async function createVideo(input: GenerateInput) {
 }
 
 export async function getVideoTask(id: string) {
-  const runway = getRunwayClient();
-  return runway.tasks.retrieve(id);
+  return getRunwayClient().tasks.retrieve(id);
 }
