@@ -9,7 +9,7 @@ type EvidenceItem = {
   source: string;
   url: string;
   date: string;
-  status: 'UNVERIFIED' | 'CHECKED';
+  status: 'UNVERIFIED' | 'OWNER_REVIEWED';
 };
 
 type ProductDraft = {
@@ -264,7 +264,7 @@ export default function ProductInnovationStudio() {
             <form onSubmit={addEvidence}>
               <div className="innovation-two">
                 <label>Evidence type<select value={evidenceForm.kind} onChange={e => setEvidenceForm(v => ({ ...v, kind: e.target.value as EvidenceItem['kind'] }))}>{['DEMAND','COMPETITOR','SUPPLIER','COST','MATERIAL','IP','OTHER'].map(v => <option key={v}>{v}</option>)}</select></label>
-                <label>Evidence status<select value={evidenceForm.status} onChange={e => setEvidenceForm(v => ({ ...v, status: e.target.value as EvidenceItem['status'] }))}><option>UNVERIFIED</option><option>CHECKED</option></select></label>
+                <label>Evidence status<select value={evidenceForm.status} onChange={e => setEvidenceForm(v => ({ ...v, status: e.target.value as EvidenceItem['status'] }))}><option>UNVERIFIED</option><option>OWNER_REVIEWED</option></select></label>
               </div>
               <label>What does this evidence say? *<textarea required rows={2} value={evidenceForm.description} onChange={e => setEvidenceForm(v => ({ ...v, description: e.target.value }))} maxLength={1000} placeholder="Record the observation, quote or finding" /></label>
               <div className="innovation-two">
