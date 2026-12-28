@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 
 type EvidenceItem = {
   id: string;
@@ -59,6 +59,39 @@ const emptyForm = {
   dimensions: '', unitCost: '', setupCost: '', transport: '',
   sellingPrice: '', risks: '', nextStep: '', ipReview: '',
 };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isProductDraft(value: unknown): value is ProductDraft {
+  if (!isRecord(value)) return false;
+  const requiredStrings = [
+    'id', 'name', 'category', 'market', 'customer', 'problem', 'useCase',
+    'budget', 'capabilities', 'materials', 'dimensions', 'unitCost',
+    'setupCost', 'transport', 'sellingPrice', 'risks', 'nextStep', 'createdAt',
+  ];
+  if (!requiredStrings.every(key => typeof value[key] === 'string')) return false;
+  if (value.status !== 'GENERATED') return false;
+  if (value.updatedAt !== undefined && typeof value.updatedAt !== 'string') return false;
+  if (value.ipReview !== undefined && typeof value.ipReview !== 'string') return false;
+  if (value.checklist !== undefined) {
+    if (!isRecord(value.checklist) || !Object.values(value.checklist).every(mark => typeof mark === 'boolean')) return false;
+  }
+  if (value.evidence !== undefined) {
+    if (!Array.isArray(value.evidence)) return false;
+    const kinds = ['DEMAND', 'COMPETITOR', 'SUPPLIER', 'COST', 'MATERIAL', 'IP', 'OTHER'];
+    if (!value.evidence.every(entry => isRecord(entry)
+      && typeof entry.id === 'string'
+      && kinds.includes(String(entry.kind))
+      && typeof entry.description === 'string'
+      && typeof entry.source === 'string'
+      && typeof entry.url === 'string'
+      && typeof entry.date === 'string'
+      && (entry.status === 'UNVERIFIED' || entry.status === 'OWNER_REVIEWED'))) return false;
+  }
+  return true;
+}
 
 function money(value: string) {
   if (!value.trim()) return 'Not supplied';
@@ -206,6 +239,53 @@ export default function ProductInnovationStudio() {
     URL.revokeObjectURL(url);
   }
 
+  function exportBackup() {
+    const backup = {
+      format: 'avido-product-innovation-backup',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      drafts,
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'avido-product-drafts-backup.json';
+    link.click();
+    URL.revokeObjectURL(url);
+    setNotice('A JSON backup of all local product drafts was exported. Keep it somewhere safe.');
+  }
+
+  async function importBackup(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setNotice('Backup rejected: the file is larger than 5 MB.');
+      return;
+    }
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!isRecord(parsed) || parsed.format !== 'avido-product-innovation-backup'
+        || parsed.version !== 1 || !Array.isArray(parsed.drafts)
+        || !parsed.drafts.every(isProductDraft)) {
+        setNotice('Backup rejected: the file format or one or more product records are invalid. Existing drafts were not changed.');
+        return;
+      }
+      const imported = parsed.drafts.map(item => ({
+        ...item,
+        id: globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random().toString(16).slice(2),
+      }));
+      setDrafts(current => [...imported, ...current]);
+      if (imported[0]) setSelectedId(imported[0].id);
+      setNotice(imported.length
+        ? imported.length + ' draft(s) imported as copies. Existing drafts were preserved; all imported statuses remain GENERATED.'
+        : 'The backup is valid but contains no drafts. Existing drafts were not changed.');
+    } catch {
+      setNotice('Backup could not be read as valid JSON. Existing drafts were not changed.');
+    }
+  }
+
   function deleteSelected() {
     if (!selected) return;
     setDrafts(current => current.filter(item => item.id !== selected.id));
@@ -261,6 +341,13 @@ export default function ProductInnovationStudio() {
         <div className="innovation-right">
           <section className="innovation-card">
             <div className="innovation-card-head"><div><span className="innovation-kicker">02 · IDEA LIBRARY</span><h3>Saved concepts</h3></div><span className="innovation-tag">{drafts.length} SAVED</span></div>
+            <div className="innovation-backup">
+              <button className="innovation-secondary" type="button" onClick={exportBackup} disabled={drafts.length === 0}>Export all drafts</button>
+              <label className="innovation-import">Import backup (adds copies)
+                <input type="file" accept="application/json,.json" onChange={importBackup} />
+              </label>
+              <p className="innovation-footnote">Backups include product briefs, evidence notes and checklist marks. Imported drafts remain GENERATED and are not approved or verified.</p>
+            </div>
             {drafts.length === 0 ? <div className="innovation-empty">Your product concepts will appear here after you save your first brief.</div> : <div className="innovation-drafts">{drafts.map(item => <button key={item.id} className={'innovation-draft ' + (selected?.id === item.id ? 'chosen' : '')} onClick={() => setSelectedId(item.id)}><span><b>{item.name}</b><small>{item.category} · {item.market}</small></span><i>GENERATED</i></button>)}</div>}
           </section>
 
@@ -296,7 +383,7 @@ export default function ProductInnovationStudio() {
       </div>
 
       <style jsx>{`
-        .innovation{color:#102747}.innovation-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:24px 26px;border:1px solid #dfe5e9;border-radius:18px;background:linear-gradient(120deg,#fffdf9,#eaf2f8);margin-bottom:16px}.innovation-kicker{font-size:9px;letter-spacing:.15em;font-weight:850;color:#8b9aab}.innovation-hero h2{font-size:clamp(23px,3vw,32px);letter-spacing:-.045em;line-height:1.12;margin:9px 0;color:#102747;max-width:650px}.innovation-hero p{font-size:12px;line-height:1.65;color:#6d7e91;margin:0;max-width:650px}.innovation-count{min-width:90px;text-align:center;padding:13px;border:1px solid #e5d8bd;border-radius:14px;background:#fffdf9}.innovation-count strong{display:block;font-size:28px;color:#b18a49}.innovation-count span{font-size:9px;color:#7a8795}.innovation-notice{padding:12px 15px;border:1px solid #eadfc9;border-radius:11px;background:#fffaf0;color:#65758a;font-size:11px;line-height:1.55;margin-bottom:16px}.innovation-notice b{color:#9b793e;letter-spacing:.08em;font-size:9px;margin-right:6px}.innovation-layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(280px,.92fr);gap:16px;align-items:start}.innovation-card{background:#fffdf9;border:1px solid #e6dfd4;border-radius:16px;padding:19px;margin-bottom:15px;min-width:0}.innovation-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.innovation-card h3{font-size:17px;letter-spacing:-.025em;margin:5px 0 0}.innovation-tag,.innovation-status{font-size:8px;letter-spacing:.1em;font-weight:850;border-radius:20px;padding:7px 9px;background:#edf3f7;color:#59718a;white-space:nowrap}.innovation-status{background:#fff2d9;color:#946f2e}.innovation label{display:block;font-size:10px;font-weight:750;color:#314a65;margin:12px 0 0}.innovation input,.innovation textarea,.innovation select{display:block;width:100%;margin-top:6px;border:1px solid #dce2e7;border-radius:9px;background:#fff;color:#17324f;padding:10px 11px;font:inherit;font-size:11px;outline:none;min-width:0}.innovation textarea{resize:vertical;line-height:1.5}.innovation input:focus,.innovation textarea:focus,.innovation select:focus{border-color:#8daecb;box-shadow:0 0 0 3px #eaf2f8}.innovation-two{display:grid;grid-template-columns:1fr 1fr;gap:0 11px}.innovation-subhead{margin-top:19px;padding-top:14px;border-top:1px solid #eee8df;font-size:10px;font-weight:850;letter-spacing:.08em;color:#9b793e;text-transform:uppercase}.innovation-primary,.innovation-secondary,.innovation-danger{border:0;border-radius:9px;padding:12px 14px;font-size:10px;font-weight:800;cursor:pointer}.innovation-primary{width:100%;margin-top:18px;background:#102747;color:#f4d99e}.innovation-secondary{background:#eaf1f7;color:#17324f}.innovation-danger{background:#fff0ed;color:#9b5146}.innovation-footnote{font-size:9px;line-height:1.55;color:#98a2ad;margin:10px 0 0}.innovation-empty{padding:18px;border:1px dashed #d9e0e6;border-radius:10px;color:#8a98a7;font-size:11px;line-height:1.6}.innovation-drafts{display:grid;gap:7px}.innovation-draft{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #e5e9ed;border-radius:10px;padding:11px;background:#fff;color:#17324f;cursor:pointer}.innovation-draft.chosen{border-color:#9bb8d0;background:#eef4f8}.innovation-draft b,.innovation-draft small{display:block}.innovation-draft b{font-size:11px}.innovation-draft small{font-size:9px;color:#8290a0;margin-top:4px}.innovation-draft i{font-style:normal;font-size:8px;color:#9a783b;white-space:nowrap}.innovation-checks{padding-left:17px;margin:0;color:#617388;font-size:10px;line-height:2}.innovation-checklist{display:grid;gap:8px}.innovation-checkrow{display:flex!important;align-items:flex-start;gap:9px;margin:0!important;padding:9px 10px;border:1px solid #e7ebee;border-radius:9px;background:#fff}.innovation-checkrow input{width:15px!important;height:15px!important;margin:1px 0 0!important;flex:0 0 15px;accent-color:#527b9e}.innovation-checkrow span{font-size:10px;font-weight:650;line-height:1.5;color:#405a73}.innovation-spec{display:grid;grid-template-columns:110px minmax(0,1fr);gap:9px 10px;font-size:10px;line-height:1.5}.innovation-spec b{color:#65768a}.innovation-spec span{color:#203b58;overflow-wrap:anywhere}.innovation-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.innovation-approval{display:grid;gap:5px;padding:11px;margin-top:14px;border:1px solid #eadfc9;border-radius:9px;background:#fffaf0}.innovation-approval b{font-size:8px;letter-spacing:.1em;color:#9b793e}.innovation-approval span{font-size:9px;line-height:1.55;color:#7a8795}@media(max-width:900px){.innovation-layout{grid-template-columns:1fr}}@media(max-width:560px){.innovation-hero{padding:18px;align-items:flex-start}.innovation-count{min-width:70px}.innovation-two{grid-template-columns:1fr}.innovation-card{padding:15px}.innovation-spec{grid-template-columns:95px minmax(0,1fr)}}
+        .innovation{color:#102747}.innovation-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:24px 26px;border:1px solid #dfe5e9;border-radius:18px;background:linear-gradient(120deg,#fffdf9,#eaf2f8);margin-bottom:16px}.innovation-kicker{font-size:9px;letter-spacing:.15em;font-weight:850;color:#8b9aab}.innovation-hero h2{font-size:clamp(23px,3vw,32px);letter-spacing:-.045em;line-height:1.12;margin:9px 0;color:#102747;max-width:650px}.innovation-hero p{font-size:12px;line-height:1.65;color:#6d7e91;margin:0;max-width:650px}.innovation-count{min-width:90px;text-align:center;padding:13px;border:1px solid #e5d8bd;border-radius:14px;background:#fffdf9}.innovation-count strong{display:block;font-size:28px;color:#b18a49}.innovation-count span{font-size:9px;color:#7a8795}.innovation-notice{padding:12px 15px;border:1px solid #eadfc9;border-radius:11px;background:#fffaf0;color:#65758a;font-size:11px;line-height:1.55;margin-bottom:16px}.innovation-notice b{color:#9b793e;letter-spacing:.08em;font-size:9px;margin-right:6px}.innovation-layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(280px,.92fr);gap:16px;align-items:start}.innovation-card{background:#fffdf9;border:1px solid #e6dfd4;border-radius:16px;padding:19px;margin-bottom:15px;min-width:0}.innovation-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.innovation-card h3{font-size:17px;letter-spacing:-.025em;margin:5px 0 0}.innovation-tag,.innovation-status{font-size:8px;letter-spacing:.1em;font-weight:850;border-radius:20px;padding:7px 9px;background:#edf3f7;color:#59718a;white-space:nowrap}.innovation-status{background:#fff2d9;color:#946f2e}.innovation label{display:block;font-size:10px;font-weight:750;color:#314a65;margin:12px 0 0}.innovation input,.innovation textarea,.innovation select{display:block;width:100%;margin-top:6px;border:1px solid #dce2e7;border-radius:9px;background:#fff;color:#17324f;padding:10px 11px;font:inherit;font-size:11px;outline:none;min-width:0}.innovation textarea{resize:vertical;line-height:1.5}.innovation input:focus,.innovation textarea:focus,.innovation select:focus{border-color:#8daecb;box-shadow:0 0 0 3px #eaf2f8}.innovation-two{display:grid;grid-template-columns:1fr 1fr;gap:0 11px}.innovation-subhead{margin-top:19px;padding-top:14px;border-top:1px solid #eee8df;font-size:10px;font-weight:850;letter-spacing:.08em;color:#9b793e;text-transform:uppercase}.innovation-primary,.innovation-secondary,.innovation-danger{border:0;border-radius:9px;padding:12px 14px;font-size:10px;font-weight:800;cursor:pointer}.innovation-primary{width:100%;margin-top:18px;background:#102747;color:#f4d99e}.innovation-secondary{background:#eaf1f7;color:#17324f}.innovation-danger{background:#fff0ed;color:#9b5146}.innovation-footnote{font-size:9px;line-height:1.55;color:#98a2ad;margin:10px 0 0}.innovation-empty{padding:18px;border:1px dashed #d9e0e6;border-radius:10px;color:#8a98a7;font-size:11px;line-height:1.6}.innovation-backup{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:13px}.innovation-import{display:inline-flex!important;align-items:center;gap:7px;margin:0!important;padding:10px 12px;border-radius:9px;background:#eaf1f7;color:#17324f!important;font-size:10px!important;font-weight:800!important;cursor:pointer}.innovation-import input{width:150px!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;font-size:9px!important}.innovation-drafts{display:grid;gap:7px}.innovation-draft{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #e5e9ed;border-radius:10px;padding:11px;background:#fff;color:#17324f;cursor:pointer}.innovation-draft.chosen{border-color:#9bb8d0;background:#eef4f8}.innovation-draft b,.innovation-draft small{display:block}.innovation-draft b{font-size:11px}.innovation-draft small{font-size:9px;color:#8290a0;margin-top:4px}.innovation-draft i{font-style:normal;font-size:8px;color:#9a783b;white-space:nowrap}.innovation-checks{padding-left:17px;margin:0;color:#617388;font-size:10px;line-height:2}.innovation-checklist{display:grid;gap:8px}.innovation-checkrow{display:flex!important;align-items:flex-start;gap:9px;margin:0!important;padding:9px 10px;border:1px solid #e7ebee;border-radius:9px;background:#fff}.innovation-checkrow input{width:15px!important;height:15px!important;margin:1px 0 0!important;flex:0 0 15px;accent-color:#527b9e}.innovation-checkrow span{font-size:10px;font-weight:650;line-height:1.5;color:#405a73}.innovation-spec{display:grid;grid-template-columns:110px minmax(0,1fr);gap:9px 10px;font-size:10px;line-height:1.5}.innovation-spec b{color:#65768a}.innovation-spec span{color:#203b58;overflow-wrap:anywhere}.innovation-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.innovation-approval{display:grid;gap:5px;padding:11px;margin-top:14px;border:1px solid #eadfc9;border-radius:9px;background:#fffaf0}.innovation-approval b{font-size:8px;letter-spacing:.1em;color:#9b793e}.innovation-approval span{font-size:9px;line-height:1.55;color:#7a8795}@media(max-width:900px){.innovation-layout{grid-template-columns:1fr}}@media(max-width:560px){.innovation-hero{padding:18px;align-items:flex-start}.innovation-count{min-width:70px}.innovation-two{grid-template-columns:1fr}.innovation-card{padding:15px}.innovation-spec{grid-template-columns:95px minmax(0,1fr)}}
       `}</style>
     </div>
   );
