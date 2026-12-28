@@ -2,6 +2,16 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 
+type EvidenceItem = {
+  id: string;
+  kind: 'DEMAND' | 'COMPETITOR' | 'SUPPLIER' | 'COST' | 'MATERIAL' | 'IP' | 'OTHER';
+  description: string;
+  source: string;
+  url: string;
+  date: string;
+  status: 'UNVERIFIED' | 'OWNER_REVIEWED';
+};
+
 type ProductDraft = {
   id: string;
   name: string;
@@ -22,6 +32,9 @@ type ProductDraft = {
   nextStep: string;
   status: 'GENERATED';
   createdAt: string;
+  updatedAt?: string;
+  ipReview?: string;
+  evidence?: EvidenceItem[];
 };
 
 const STORAGE_KEY = 'avido-product-innovation-drafts-v1';
@@ -34,7 +47,7 @@ const emptyForm = {
   name: '', category: categories[0], market: 'South Africa', customer: '',
   problem: '', useCase: '', budget: '', capabilities: '', materials: '',
   dimensions: '', unitCost: '', setupCost: '', transport: '',
-  sellingPrice: '', risks: '', nextStep: '',
+  sellingPrice: '', risks: '', nextStep: '', ipReview: '',
 };
 
 function money(value: string) {
@@ -69,6 +82,11 @@ function conceptText(item: ProductDraft) {
     'Transport: ' + money(item.transport),
     'Proposed selling price: ' + money(item.sellingPrice),
     '',
+    'IP / licensing review: ' + (item.ipReview || 'NOT REVIEWED — check originality, trademarks, artwork and licensing.'),
+    'Evidence register:',
+    ...((item.evidence || []).length ? (item.evidence || []).map(entry => `- ${entry.kind} | ${entry.status} | ${entry.description} | Source: ${entry.source || 'Not supplied'} | URL: ${entry.url || 'Not supplied'} | Date: ${entry.date || 'Not supplied'}`) : ['- No evidence records supplied.']),
+    'Created: ' + item.createdAt,
+    'Last updated: ' + (item.updatedAt || item.createdAt),
     'Risks / checks: ' + (item.risks || 'Supplier feasibility, demand, IP and full costs still need checking.'),
     'Next validation step: ' + (item.nextStep || 'Obtain evidence and validate the customer need before spending.'),
     '',
@@ -82,6 +100,8 @@ export default function ProductInnovationStudio() {
   const [form, setForm] = useState(emptyForm);
   const [drafts, setDrafts] = useState<ProductDraft[]>([]);
   const [selectedId, setSelectedId] = useState('');
+  const [editingId, setEditingId] = useState('');
+  const [evidenceForm, setEvidenceForm] = useState({ kind: 'OTHER' as EvidenceItem['kind'], description: '', source: '', url: '', date: '', status: 'UNVERIFIED' as EvidenceItem['status'] });
   const [notice, setNotice] = useState('Drafts are stored only in this browser on this device.');
   const [hydrated, setHydrated] = useState(false);
 
@@ -116,16 +136,42 @@ export default function ProductInnovationStudio() {
   function createDraft(event: FormEvent) {
     event.preventDefault();
     if (!form.name.trim() || !form.customer.trim() || !form.problem.trim()) return;
-    const item: ProductDraft = {
-      ...form,
-      id: globalThis.crypto?.randomUUID?.() || String(Date.now()),
-      status: 'GENERATED',
-      createdAt: new Date().toISOString(),
-    };
-    setDrafts(current => [item, ...current]);
-    setSelectedId(item.id);
-    setNotice('Concept draft created and saved locally. No market or supplier verification has taken place.');
+    const now = new Date().toISOString();
+    if (editingId) {
+      setDrafts(current => current.map(item => item.id === editingId ? { ...item, ...form, updatedAt: now } : item));
+      setSelectedId(editingId);
+      setNotice('Draft updated and saved locally. Its reality status remains GENERATED.');
+      setEditingId('');
+    } else {
+      const item: ProductDraft = {
+        ...form,
+        id: globalThis.crypto?.randomUUID?.() || String(Date.now()),
+        status: 'GENERATED',
+        createdAt: now,
+        updatedAt: now,
+        evidence: [],
+      };
+      setDrafts(current => [item, ...current]);
+      setSelectedId(item.id);
+      setNotice('Concept draft created and saved locally. No market or supplier verification has taken place.');
+    }
     setForm(emptyForm);
+  }
+
+  function beginEditing(item: ProductDraft) {
+    setForm({ ...emptyForm, ...item });
+    setEditingId(item.id);
+    setNotice('Editing a local draft. Changes are saved when you select Update product concept.');
+  }
+
+  function addEvidence(event: FormEvent) {
+    event.preventDefault();
+    if (!selected || !evidenceForm.description.trim()) return;
+    const entry: EvidenceItem = { ...evidenceForm, id: globalThis.crypto?.randomUUID?.() || String(Date.now()) };
+    const now = new Date().toISOString();
+    setDrafts(current => current.map(item => item.id === selected.id ? { ...item, evidence: [...(item.evidence || []), entry], updatedAt: now } : item));
+    setEvidenceForm({ kind: 'OTHER', description: '', source: '', url: '', date: '', status: 'UNVERIFIED' });
+    setNotice('Evidence note saved locally. UNVERIFIED records remain unverified until independently checked.');
   }
 
   function exportSelected() {
@@ -161,7 +207,7 @@ export default function ProductInnovationStudio() {
 
       <div className="innovation-layout">
         <section className="innovation-card">
-          <div className="innovation-card-head"><div><span className="innovation-kicker">01 · PRODUCT BRIEF</span><h3>Capture a product idea</h3></div><span className="innovation-tag">LOCAL DRAFT</span></div>
+          <div className="innovation-card-head"><div><span className="innovation-kicker">01 · PRODUCT BRIEF</span><h3>{editingId ? 'Edit product idea' : 'Capture a product idea'}</h3></div><span className="innovation-tag">LOCAL DRAFT</span></div>
           <form onSubmit={createDraft}>
             <label>Product name *<input required value={form.name} onChange={e => update('name', e.target.value)} placeholder="e.g. Heritage work jacket" maxLength={100} /></label>
             <div className="innovation-two">
@@ -184,7 +230,9 @@ export default function ProductInnovationStudio() {
             </div>
             <label>Risks / checks to investigate<textarea rows={2} value={form.risks} onChange={e => update('risks', e.target.value)} placeholder="Supplier, quality, compliance, IP, demand..." /></label>
             <label>Next validation step<input value={form.nextStep} onChange={e => update('nextStep', e.target.value)} placeholder="What evidence should be collected next?" /></label>
-            <button className="innovation-primary" type="submit">Create product concept draft →</button>
+            <label>IP / licensing review<input value={form.ipReview} onChange={e => update('ipReview', e.target.value)} placeholder="Not reviewed — record checks or leave unknown" maxLength={500} /></label>
+            <button className="innovation-primary" type="submit">{editingId ? 'Update product concept →' : 'Create product concept draft →'}</button>
+            {editingId && <button className="innovation-secondary" type="button" onClick={() => { setEditingId(''); setForm(emptyForm); }}>Cancel editing</button>}
             <p className="innovation-footnote">* Required. Unknown information may remain blank. Blank fields are not treated as verified.</p>
           </form>
         </section>
@@ -211,7 +259,23 @@ export default function ProductInnovationStudio() {
           {selected && <section className="innovation-card">
             <div className="innovation-card-head"><div><span className="innovation-kicker">04 · SPECIFICATION PREVIEW</span><h3>{selected.name}</h3></div><span className="innovation-status">GENERATED</span></div>
             <div className="innovation-spec"><b>Customer</b><span>{selected.customer}</span><b>Problem</b><span>{selected.problem}</span><b>Materials</b><span>{selected.materials || 'UNKNOWN'}</span><b>Dimensions</b><span>{selected.dimensions || 'UNKNOWN'}</span><b>Unit cost</b><span>{money(selected.unitCost)}</span><b>Setup / transport</b><span>{money(selected.setupCost)} / {money(selected.transport)}</span><b>Proposed price</b><span>{money(selected.sellingPrice)}</span></div>
-            <div className="innovation-actions"><button className="innovation-secondary" onClick={exportSelected}>Export concept sheet</button><button className="innovation-danger" onClick={deleteSelected}>Delete draft</button></div>
+            <div className="innovation-actions"><button className="innovation-secondary" onClick={() => beginEditing(selected)}>Edit draft</button><button className="innovation-secondary" onClick={exportSelected}>Export concept sheet</button><button className="innovation-danger" onClick={deleteSelected}>Delete draft</button></div>
+            <div className="innovation-subhead">Evidence register</div>
+            <form onSubmit={addEvidence}>
+              <div className="innovation-two">
+                <label>Evidence type<select value={evidenceForm.kind} onChange={e => setEvidenceForm(v => ({ ...v, kind: e.target.value as EvidenceItem['kind'] }))}>{['DEMAND','COMPETITOR','SUPPLIER','COST','MATERIAL','IP','OTHER'].map(v => <option key={v}>{v}</option>)}</select></label>
+                <label>Evidence status<select value={evidenceForm.status} onChange={e => setEvidenceForm(v => ({ ...v, status: e.target.value as EvidenceItem['status'] }))}><option>UNVERIFIED</option><option>OWNER_REVIEWED</option></select></label>
+              </div>
+              <label>What does this evidence say? *<textarea required rows={2} value={evidenceForm.description} onChange={e => setEvidenceForm(v => ({ ...v, description: e.target.value }))} maxLength={1000} placeholder="Record the observation, quote or finding" /></label>
+              <div className="innovation-two">
+                <label>Source / organisation<input value={evidenceForm.source} onChange={e => setEvidenceForm(v => ({ ...v, source: e.target.value }))} maxLength={180} placeholder="Who supplied this information?" /></label>
+                <label>Source date<input type="date" value={evidenceForm.date} onChange={e => setEvidenceForm(v => ({ ...v, date: e.target.value }))} /></label>
+              </div>
+              <label>Evidence link<input type="url" value={evidenceForm.url} onChange={e => setEvidenceForm(v => ({ ...v, url: e.target.value }))} placeholder="https://..." /></label>
+              <button className="innovation-secondary" type="submit">Add evidence record</button>
+            </form>
+            {(selected.evidence || []).length > 0 ? <ul className="innovation-checks">{(selected.evidence || []).map(entry => <li key={entry.id}><b>{entry.kind} · {entry.status}</b> — {entry.description} <span>{entry.source ? `(${entry.source})` : ''} {entry.date ? `· ${entry.date}` : ''} {entry.url ? <a href={entry.url} target="_blank" rel="noreferrer">Source link</a> : ''}</span></li>)}</ul> : <p className="innovation-footnote">No evidence recorded yet. Adding a record does not automatically verify it.</p>}
+            <div className="innovation-footnote">Created: {selected.createdAt} · Updated: {selected.updatedAt || selected.createdAt}</div>
             <div className="innovation-approval"><b>OWNER APPROVAL REQUIRED</b><span>Approval and publishing are intentionally locked until authenticated owner authorization and the Commerce product schema are verified.</span></div>
           </section>}
         </div>
