@@ -87,6 +87,14 @@ function isProductDraft(value: unknown): value is ProductDraft {
       && typeof entry.description === 'string'
       && typeof entry.source === 'string'
       && typeof entry.url === 'string'
+      && (!entry.url || (() => {
+        try {
+          const sourceUrl = new URL(entry.url);
+          return sourceUrl.protocol === 'https:' || sourceUrl.protocol === 'http:';
+        } catch {
+          return false;
+        }
+      })())
       && typeof entry.date === 'string'
       && (entry.status === 'UNVERIFIED' || entry.status === 'OWNER_REVIEWED'))) return false;
   }
