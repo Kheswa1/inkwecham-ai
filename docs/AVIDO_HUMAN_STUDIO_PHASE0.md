@@ -33,6 +33,24 @@
 - Clearly label all non-existent capabilities as not connected: facial animation, lip-sync, voice generation, provider rendering and MP4 export.
 - Do not add a provider SDK, environment secret, database table, migration, external network request or paid integration.
 
+## Wider AVIDO expansion sequence
+Human Studio is the first build, not the full product boundary. Future additive work should reuse existing studios and introduce only missing capabilities:
+1. Human Studio — presenter preparation, authorised likeness workflows, then a consent-safe animation engine.
+2. Video Production Studio — extend the existing Runway workflow only after server-side authorization, task ownership, spend limits and idempotency are proven.
+3. AI Image Studio — connect an image engine only after cost, rights, provenance and safety controls are approved.
+4. Fashion & Brand Studio — reuse Poster Studio and Product Innovation assets rather than creating duplicate design tools.
+5. Advertising Studio — campaigns, formats, scripts, approved claims and export workflows.
+6. Voice & Audio Studio — preserve browser voice tools and the existing owner-gated AVIDO voice route; keep KHESH signature voice separate.
+7. Language & Translation Studio — captions, translation and dubbing with review of names, meaning and local language quality.
+8. Animation Studio — motion graphics and character animation, with licensed assets and clear provenance.
+9. Graphic Design Studio — expand the existing Poster Studio instead of replacing it.
+10. Story & Storyboard Studio — reusable scripts, scene plans and shot lists.
+11. Business Presentation Studio — proposals, product decks and branded presentations.
+12. Education & Training Studio — explainers, learning videos and training materials.
+13. Shared asset and campaign services — project organisation, media provenance, permissions, export and cost controls.
+
+Each future module remains separately labelled PLANNED until implemented and tested. This roadmap is not a claim that those capabilities currently exist.
+
 ## Consent and media safety requirements for a future engine
 Before any real-person animation or voice cloning is enabled:
 - Capture and retain a clear, purpose-specific consent record with revocation handling.
