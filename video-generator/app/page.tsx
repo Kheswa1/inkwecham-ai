@@ -192,8 +192,8 @@ export default function Home() {
         .human-mode-icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#f2ecdf;color:#a77d3d;font-weight:850}
         .human-mode b{font-size:11px}.human-mode small{font-size:9px;line-height:1.45;color:#8290a0}
         .human-consent-panel{padding:13px;border:1px solid #e5ded2;border-radius:12px;background:#fbf8f2;margin:12px 0}
-        .human-consent-check{display:flex;align-items:flex-start;gap:9px;font-size:10px;line-height:1.55;font-weight:600}
-        .human-consent-check input{width:16px;height:16px;margin:1px 0 0;flex-shrink:0}
+        .tool-panel .human-consent-check{display:flex;align-items:flex-start;gap:9px;font-size:10px;line-height:1.55;font-weight:600}
+        .tool-panel .human-consent-check input{width:16px;height:16px;padding:0;margin:1px 0 0;flex:0 0 16px;border:1px solid #cbd7e0;box-shadow:none}
         .human-legal-note{font-size:9px;line-height:1.5;color:#8c7c68}
         .human-disabled-action{margin-top:18px}
         .human-disabled-action button{width:100%;background:#dce4ea;color:#637487;cursor:not-allowed}
