@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import CreativeTools from './creative-tools';
 import ProductInnovationStudio from './product-innovation';
+import HumanStudio from './human-studio';
 
 const ratios = [
   { label: 'Landscape · 16:9', value: '1280:720' },
@@ -10,6 +11,7 @@ const ratios = [
   { label: 'Square · 1:1', value: '960:960' },
 ];
 const workspaces = [
+  { id: 'human' as const, title: 'Human Studio', detail: 'Presenter and talking-photo workflows', state: 'PROTOTYPE', mark: '◉' },
   { id: 'product' as const, title: 'Product Innovation', detail: 'Discover, design and evaluate products', state: 'READY', mark: '✧' },
   { id: 'video', title: 'Video', detail: 'Text and image to video', state: 'READY', mark: '▶' },
   { id: 'image', title: 'Images', detail: 'Product and campaign visuals', state: 'PLANNED', mark: '◈' },
@@ -22,7 +24,7 @@ const workspaces = [
 type HistoryItem = { id: string; prompt: string; videoUrl?: string; createdAt: string };
 
 export default function Home() {
-  const [workspace, setWorkspace] = useState<'video' | 'image' | 'design' | 'script' | 'voice' | 'gif' | 'product'>('video');
+  const [workspace, setWorkspace] = useState<'video' | 'image' | 'design' | 'script' | 'voice' | 'gif' | 'product' | 'human'>('video');
   const [prompt, setPrompt] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [duration, setDuration] = useState(5);
@@ -117,7 +119,9 @@ export default function Home() {
           <div className="top-tag"><span className="ready-dot" /> AVIDO V2 · WORKSPACE</div>
         </header>
 
-        {workspace === 'video' ? (
+        {workspace === 'human' ? (
+          <HumanStudio />
+        ) : workspace === 'video' ? (
           <div className="content-grid">
             <section className="panel creator">
               <div className="section-kicker">CREATE · VIDEO</div>
