@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: Request) {
   const authorization = request.headers.get("authorization") || "";
-  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
   if (!token) {
     return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 });
   }
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
   });
 
   const response = await fetch(
-    `${supabaseUrl.replace(/\\/$/, "")}/rest/v1/ai_tasks?${query.toString()}`,
+    `${supabaseUrl.replace(/\/$/, "")}/rest/v1/ai_tasks?${query.toString()}`,
     {
       headers: {
         apikey: supabaseKey,
