@@ -1,9 +1,46 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { getSupabaseBrowserClient } from '@/lib/supabase-browser';
 import CreativeTools from './creative-tools';
 import ProductInnovationStudio from './product-innovation';
 import HumanStudio from './human-studio';
+
+type KheshCreativeTask = { id: string; organization_id: string; status: string; input_snapshot?: { text?: string }; ai_output?: { work_item_state?: string }; created_at: string };
+
+function KheshInbox() {
+  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
+  const [tasks, setTasks] = useState<KheshCreativeTask[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [signedOut, setSignedOut] = useState(false);
+  useEffect(() => {
+    if (!supabase) { setError('AVIDO sign-in is not configured for this deployment.'); setLoading(false); return; }
+    let active = true;
+    const load = async () => {
+      setLoading(true); setError('');
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!active) return;
+      if (!session?.access_token) { setSignedOut(true); setTasks([]); setLoading(false); return; }
+      setSignedOut(false);
+      try {
+        const response = await fetch('/api/khesh/intake', { headers: { Authorization: 'Bearer ' + session.access_token }, cache: 'no-store' });
+        const result = await response.json();
+        if (!response.ok || !result.ok) throw new Error(result.error || 'The KHESH inbox could not be reached.');
+        if (active) setTasks(Array.isArray(result.tasks) ? result.tasks : []);
+      } catch (e) { if (active) setError(e instanceof Error ? e.message : 'The KHESH inbox could not be reached.'); }
+      finally { if (active) setLoading(false); }
+    };
+    void load();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => { void load(); });
+    return () => { active = false; subscription.unsubscribe(); };
+  }, [supabase]);
+  return <section className="panel khesh-inbox">
+    <div className="panel-heading"><div><div className="section-kicker">KHESH → AVIDO</div><h3>Creative work inbox</h3></div><span className="output-pill">READ-ONLY BRIDGE</span></div>
+    <p className="muted">Creative briefs recorded by KHESH appear here through the shared AI task record. This inbox does not start paid media generation.</p>
+    {loading ? <p className="empty-history">Checking authenticated KHESH work…</p> : signedOut ? <p className="inbox-notice">Sign in with the same approved InkweCham account used in KHESH to view its creative briefs.</p> : error ? <p className="error" role="alert">{error}</p> : tasks.length === 0 ? <p className="empty-history">No KHESH creative briefs are visible yet. New requests will appear here once the KHESH bridge and shared database are available.</p> : <div className="khesh-task-list">{tasks.map(task => <article className="khesh-task" key={task.id}><div className="khesh-task-head"><b>Creative brief</b><span>{task.ai_output?.work_item_state || 'BRIEF_INTAKE'}</span></div><p>{task.input_snapshot?.text || 'Brief text unavailable.'}</p><div className="khesh-task-meta"><span>{new Date(task.created_at).toLocaleString()}</span><span>Task {task.id.slice(0, 8)}</span></div><div className="inbox-reality">STORED · Media not generated · Provider execution disabled</div></article>)}</div>}
+  </section>;
+}
 
 const ratios = [
   { label: 'Landscape · 16:9', value: '1280:720' },
@@ -11,6 +48,7 @@ const ratios = [
   { label: 'Square · 1:1', value: '960:960' },
 ];
 const workspaces = [
+  { id: 'inbox' as const, title: 'KHESH Inbox', detail: 'Creative briefs from KHESH', state: 'READY', mark: '↔' },
   { id: 'human' as const, title: 'Human Studio', detail: 'Presenter and talking-photo workflows', state: 'PROTOTYPE', mark: '◉' },
   { id: 'product' as const, title: 'Product Innovation', detail: 'Discover, design and evaluate products', state: 'READY', mark: '✧' },
   { id: 'video', title: 'Video', detail: 'Text and image to video', state: 'READY', mark: '▶' },
@@ -24,7 +62,7 @@ const workspaces = [
 type HistoryItem = { id: string; prompt: string; videoUrl?: string; createdAt: string };
 
 export default function Home() {
-  const [workspace, setWorkspace] = useState<'video' | 'image' | 'design' | 'script' | 'voice' | 'gif' | 'product' | 'human'>('video');
+  const [workspace, setWorkspace] = useState<'video' | 'image' | 'design' | 'script' | 'voice' | 'gif' | 'product' | 'human' | 'inbox'>('video');
   const [prompt, setPrompt] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [duration, setDuration] = useState(5);
@@ -119,7 +157,9 @@ export default function Home() {
           <div className="top-tag"><span className="ready-dot" /> AVIDO V2 · WORKSPACE</div>
         </header>
 
-        {workspace === 'human' ? (
+        {workspace === 'inbox' ? (
+          <KheshInbox />
+        ) : workspace === 'human' ? (
           <HumanStudio />
         ) : workspace === 'video' ? (
           <div className="content-grid">
@@ -184,7 +224,7 @@ export default function Home() {
         .task-status{display:flex;align-items:center;gap:9px;margin-top:16px;color:#52677e;font-size:11px}.task-status small{margin-left:auto;color:#9aa4ad;font-size:9px}.pulse{width:8px;height:8px;border-radius:50%;background:#c99d4e;box-shadow:0 0 0 4px #f6ead4}.error{margin-top:13px;padding:12px;border-radius:10px;background:#fff0ed;border:1px solid #f0c9c1;color:#9b3f32;font-size:12px}.fine-print{font-size:9px;color:#9aa4ad;line-height:1.5;margin:15px 0 0}
         .right-column{display:grid;gap:18px}.panel-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.panel-heading h3,.guide h3{font-size:17px;letter-spacing:-.025em;margin:6px 0 0}.output-pill{font-size:8px;letter-spacing:.1em;color:#8593a2;border:1px solid #e8e2d9;border-radius:20px;padding:6px 8px}.empty-preview{min-height:250px;margin-top:17px;border:1px dashed #d9dfe3;border-radius:13px;background:linear-gradient(145deg,#f8fafb,#f1f4f6);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}.preview-icon{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#e4edf4;color:#b28b48;margin-bottom:13px}.empty-preview b{font-size:12px}.empty-preview span{font-size:10px;color:#8d99a5;margin-top:6px}.preview video{display:block;width:100%;margin-top:17px;border-radius:12px;background:#e9edf0}.download{display:inline-block;margin-top:12px;color:#294d70;font-size:11px;font-weight:700}.guide ul{padding-left:17px;margin:15px 0 0;color:#718094;font-size:11px;line-height:2}
         .planned-panel{max-width:760px;min-height:330px}.planned-symbol{font-size:34px;color:#b28b48;margin-bottom:20px}.planned-panel>.muted{max-width:540px}.honesty-note{display:inline-flex;align-items:center;gap:9px;background:#f3f5f5;border:1px solid #e5e9e8;border-radius:9px;padding:10px 12px;color:#687b8b;font-size:10px;margin-top:10px}
-        .history-panel{margin-top:18px}.history-row{display:flex;justify-content:space-between;align-items:center;gap:16px;border-top:1px solid #eee9e1;padding:14px 0}.history-row:first-of-type{margin-top:14px}.history-row b{display:block;font-size:11px;font-weight:600;line-height:1.5}.history-row small{display:block;color:#929ca6;font-size:9px;margin-top:5px}.history-row a{font-size:10px;font-weight:700;color:#294d70;white-space:nowrap}.empty-history{font-size:11px;color:#929ca6;padding:13px 0 2px}footer{text-align:center;font-size:9px;letter-spacing:.08em;color:#9aa4ad;padding:23px 0 5px}
+        .khesh-inbox{max-width:980px;min-height:260px}.khesh-inbox>.muted{max-width:650px;margin:14px 0 20px}.khesh-task-list{display:grid;gap:12px}.khesh-task{border:1px solid #e8e1d7;border-radius:13px;padding:15px;background:#fff}.khesh-task-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.khesh-task-head b{font-size:12px}.khesh-task-head span{font-size:8px;letter-spacing:.1em;color:#8b6c39;background:#faf4e9;border-radius:20px;padding:6px 8px}.khesh-task p{font-size:12px;line-height:1.65;color:#304a65;white-space:pre-wrap;overflow-wrap:anywhere}.khesh-task-meta{display:flex;justify-content:space-between;gap:10px;font-size:9px;color:#98a2ac}.inbox-reality,.inbox-notice{margin-top:12px;padding:10px 12px;border-radius:9px;background:#f7f5ef;color:#7a6849;font-size:9px;letter-spacing:.04em}.inbox-notice{font-size:11px;letter-spacing:0}.history-panel{margin-top:18px}.history-row{display:flex;justify-content:space-between;align-items:center;gap:16px;border-top:1px solid #eee9e1;padding:14px 0}.history-row:first-of-type{margin-top:14px}.history-row b{display:block;font-size:11px;font-weight:600;line-height:1.5}.history-row small{display:block;color:#929ca6;font-size:9px;margin-top:5px}.history-row a{font-size:10px;font-weight:700;color:#294d70;white-space:nowrap}.empty-history{font-size:11px;color:#929ca6;padding:13px 0 2px}footer{text-align:center;font-size:9px;letter-spacing:.08em;color:#9aa4ad;padding:23px 0 5px}
         .human-studio-grid{grid-template-columns:minmax(0,1.05fr) minmax(290px,.95fr);align-items:start}
         .human-mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}
         .human-mode{display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left;border:1px solid #e3ddd3;border-radius:13px;background:#fff;padding:14px;color:#17324f;cursor:pointer}
